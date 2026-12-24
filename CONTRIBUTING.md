@@ -1,7 +1,7 @@
 # Contributing
 
 Tetris is a dependency-free Python package. If it runs with the standard
-library on Python 3.9+, it belongs here. Anything that needs a download
+library on Python 3.10+, it belongs here. Anything that needs a download
 does not.
 
 ## Run it, test it
@@ -55,7 +55,7 @@ Rules:
 - Tests for a change travel in their own `test(scope):` commit right
   after the change they cover, or alongside it when the change is
   test-only.
-- Keep Python >= 3.9 compatibility and the standard library only.
+- Keep Python >= 3.10 compatibility and the standard library only.
 - Bump `version` in `pyproject.toml` and `__version__` in
   `tetris/__init__.py` together when cutting a release.
 

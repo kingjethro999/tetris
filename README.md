@@ -8,7 +8,7 @@
 Python (standard library curses only). Seven-bag pieces, a ghost landing
 marker, hold and a five-deep next queue, guideline scoring with combos and
 back-to-back Tetris, levels that keep speeding up, and a best score that
-survives between runs. Nothing to install beyond Python 3.9+.
+survives between runs. Nothing to install beyond Python 3.10+.
 
 ```sh
 git clone https://github.com/kingjethro999/tetris.git
