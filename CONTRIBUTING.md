@@ -56,8 +56,18 @@ Rules:
   after the change they cover, or alongside it when the change is
   test-only.
 - Keep Python >= 3.10 compatibility and the standard library only.
-- Bump `version` in `pyproject.toml` and `__version__` in
-  `tetris/__init__.py` together when cutting a release.
+
+## Versioning: every commit bumps
+
+Versions follow the author's every-commit scheme (Darling, LocaMask):
+`VERSION` at the root is the source of truth and the pre-commit hook in
+`.githooks/` bumps it by one step on **every** commit — patch + 1,
+carrying when it passes 9 (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`; commit 1
+from `0.0.0` is `0.0.1`, commit 10 is `0.1.0`). The bump is mirrored
+into `tetris/__init__.py` and `pyproject.toml` and staged automatically,
+so it lands inside the commit that triggered it. Never edit the version
+by hand. Run `./scripts/install-hooks.sh` once after cloning; without
+it your commits will not bump and the mirrors will drift.
 
 ## Pull requests
 
