@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tetris"
+version = "0.1.2"
+description = "A fast, dependency-free Tetris for the terminal. Pure Python stdlib curses."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "King Jethro" }]
+keywords = ["tetris", "game", "curses", "terminal", "cli"]
+classifiers = [
+    "Environment :: Console :: Curses",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment :: Puzzle Games",
+]
+
+[project.scripts]
+tetris = "tetris.app:main"
+
+[project.urls]
+Homepage = "https://github.com/kingjethro999/tetris"
+Repository = "https://github.com/kingjethro999/tetris"
+Issues = "https://github.com/kingjethro999/tetris/issues"
+
+[tool.setuptools]
+packages = ["tetris"]
