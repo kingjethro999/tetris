@@ -19,6 +19,10 @@ LOCK_DELAY = 0.5
 MAX_LOCK_RESETS = 15
 QUEUE_SIZE = 5
 
+# Guideline line-clear points, before the level multiplier.
+LINE_POINTS = {1: 100, 2: 300, 3: 500, 4: 800}
+CLEAR_NAMES = {1: "SINGLE", 2: "DOUBLE", 3: "TRIPLE", 4: "TETRIS"}
+
 
 def gravity_interval(level):
     """Seconds per cell of fall at `level`. A relaxed curve: start gentle,
@@ -59,6 +63,7 @@ class Engine:
         self.time = 0.0
         self.game_over = False
         self.last_clear = 0
+        self.last_clear_label = ""
         self._gravity_acc = 0.0
         self._lock_timer = 0.0
         self._lock_resets = 0
@@ -144,6 +149,7 @@ class Engine:
             return False
         self.current = self.current.moved(dy=1)
         self._gravity_acc = 0.0
+        self.score += 1
         return True
 
     def hard_drop(self):
@@ -152,6 +158,7 @@ class Engine:
             return 0
         distance = self.ghost_y() - self.current.y
         self.current = self.current.moved(dy=distance)
+        self.score += 2 * distance
         self._lock()
         return distance
 
@@ -202,10 +209,34 @@ class Engine:
         self.pieces_locked += 1
         self.can_hold = True
         self.last_clear = self._clear_lines()
+        self._award_clear(self.last_clear)
         if locked_out:
             self.game_over = True
             return
         self._spawn()
+
+    def _award_clear(self, cleared):
+        """Score a lock's line clears the guideline way.
+
+        Points use the level before any level-up. Four lines in a row
+        (a Tetris after a Tetris) pay one and a half times. Consecutive
+        clearing locks build a combo worth 50 per step. A non-clearing
+        lock resets the combo but leaves back-to-back alone.
+        """
+        self.last_clear_label = CLEAR_NAMES.get(cleared, "")
+        if cleared == 0:
+            self.combo = -1
+            return
+        points = LINE_POINTS[cleared] * self.level
+        if cleared == 4 and self.back_to_back:
+            points = points * 3 // 2
+        self.back_to_back = cleared == 4
+        self.combo += 1
+        if self.combo > 0:
+            points += 50 * self.combo * self.level
+        self.score += points
+        self.lines += cleared
+        self.level = self.lines // 10 + 1
 
     def _clear_lines(self):
         kept = [row for row in self.grid if any(cell is None for cell in row)]
@@ -215,4 +246,7 @@ class Engine:
         return cleared
 
 
-__all__ = ["COLS", "ROWS", "HIDDEN", "HEIGHT", "Piece", "Engine", "gravity_interval"]
+__all__ = [
+    "COLS", "ROWS", "HIDDEN", "HEIGHT", "LINE_POINTS", "CLEAR_NAMES",
+    "Piece", "Engine", "gravity_interval",
+]
