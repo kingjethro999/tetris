@@ -83,7 +83,7 @@ No dependencies, no build step. The engine is headless and fully unit
 tested; the curses interface is a thin shell over it.
 
 ```sh
-python3 -m unittest discover -s tests -t .   # 36 tests
+python3 -m unittest discover -s tests -t .   # full suite
 python3 -m tetris --seed 5                   # play a fixed-seed game
 ```
 

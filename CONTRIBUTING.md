@@ -8,7 +8,7 @@ does not.
 
 ```sh
 python3 -m tetris                       # play
-python3 -m unittest discover -s tests -t .   # full suite (36 tests)
+python3 -m unittest discover -s tests -t .   # full suite
 ```
 
 The engine (`tetris/engine.py`, `tetris/pieces.py`) is headless: every rule
