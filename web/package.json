@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -16,7 +16,6 @@
     "react-dom": "19.3.1",
     "gsap": "^3.15.1",
     "@gsap/react": "^2.1.2",
-    "ogl": "^1.0.11",
     "motion": "^15.0.3"
   },
   "devDependencies": {
