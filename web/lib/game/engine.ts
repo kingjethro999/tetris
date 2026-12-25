@@ -53,7 +53,8 @@ export class Engine {
   constructor(options: EngineOptions = {}) {
     this.bag = new Bag(options.rng);
     if (options.onEvent) this.listeners.add(options.onEvent);
-    this.refillQueue();
+    // No bag draws here: construction must stay pure so a client component
+    // wrapping the engine can prerender on the server. startGame() refills.
   }
 
   subscribe(listener: GameEventListener): () => void {

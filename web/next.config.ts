@@ -1,17 +1,6 @@
-import type { NextConfig } from "next";
+// Managed by explicit zyrk next --turbopack; original configuration is preserved.
+import { fileURLToPath } from "node:url";
+import original from "./next.config.zyrk-original";
+import withZyrkTurbopack from "./next.config.zyrk-turbopack.cjs";
 
-const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
-};
-
-export default nextConfig;
+export default withZyrkTurbopack(original, fileURLToPath(new URL(".", import.meta.url)));

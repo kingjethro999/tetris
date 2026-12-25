@@ -1,26 +1,58 @@
 @import "tailwindcss";
 
+@theme {
+  --color-night: #0b0e1a;
+  --color-ink: #f4f7ff;
+  --color-muted: #9aa4c7;
+  --color-neon: #35e0ff;
+  --color-violet-neon: #8b5cf6;
+  --color-pink-neon: #ff4d9d;
+  --color-amber-neon: #ffc247;
+  --color-danger: #ff4458;
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --panel: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.12);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  height: 100%;
+  background: #0b0e1a;
+  overscroll-behavior: none;
+}
+
+/* Glass panel surface (Section 10 tokens). */
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Calm mode: no transitions or animations anywhere inside the game root. */
+[data-calm="true"] *,
+[data-calm="true"] *::before,
+[data-calm="true"] *::after {
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+}
+
+/* Keyboard focus must always be visible on the game surfaces. */
+.stackfall-root :focus-visible {
+  outline: 2px solid #35e0ff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stackfall-root * {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
 }
