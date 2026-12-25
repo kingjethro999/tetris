@@ -16,3 +16,6 @@ build/
 .env.*
 !.env.example
 tetris-highscore.txt
+
+# web (Stackfall) local package-manager state
+.zyrk-local/
