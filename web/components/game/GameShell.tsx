@@ -356,7 +356,12 @@ export function GameShell() {
   // Auto-pause when the tab loses focus.
   useEffect(() => {
     const onVisibility = () => {
-      if (document.hidden) pauseGame();
+      if (document.hidden) {
+        pauseGame();
+        gsap.globalTimeline.pause();
+      } else {
+        gsap.globalTimeline.resume();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);

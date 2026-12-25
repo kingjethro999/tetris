@@ -1,5 +1,6 @@
 import CountUp from "@/components/reactbits/CountUp";
 import ShinyText from "@/components/reactbits/ShinyText";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import type { FinalStats } from "@/lib/game/types";
 import { formatTime } from "../StatsPanel";
 import { ArcadeButton } from "./shared";
@@ -24,8 +25,9 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 export function GameOverScreen({ stats, xpGained, newBest, best, unlocks, onRetry, onHome }: GameOverProps) {
+  const trapRef = useFocusTrap<HTMLDivElement>();
   return (
-    <div data-gameover-card className="glass flex w-full max-w-sm flex-col gap-4 p-6" role="dialog" aria-label="Game over results">
+    <div ref={trapRef} data-gameover-card className="glass flex w-full max-w-sm flex-col gap-4 p-6" role="dialog" aria-label="Game over results">
       <div className="text-center">
         <h2 className="font-display text-3xl font-black tracking-tight">STACKED OUT</h2>
         {newBest ? (

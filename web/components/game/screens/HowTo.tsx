@@ -1,3 +1,4 @@
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { ArcadeButton } from "./shared";
 
 const ROWS: Array<[string, string]> = [
@@ -10,8 +11,9 @@ const ROWS: Array<[string, string]> = [
 ];
 
 export function HowToScreen({ onClose }: { onClose: () => void }) {
+  const trapRef = useFocusTrap<HTMLDivElement>();
   return (
-    <div className="glass flex w-full max-w-sm flex-col gap-4 p-5">
+    <div ref={trapRef} className="glass flex w-full max-w-sm flex-col gap-4 p-5" role="dialog" aria-label="How to play">
       <h2 className="font-display text-xl font-extrabold">How to play</h2>
       <p className="text-sm leading-relaxed text-muted">
         Guide falling pieces into rows. A full row clears and scores; clearing several at

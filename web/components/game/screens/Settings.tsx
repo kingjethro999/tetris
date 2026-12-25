@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import type { Settings } from "@/lib/progress/storage";
 import { ArcadeButton } from "./shared";
 
@@ -60,8 +61,9 @@ function Slider({
 
 export function SettingsScreen({ settings, onChange, onResetProgress, onClose, inGame }: SettingsProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const trapRef = useFocusTrap<HTMLDivElement>();
   return (
-    <div className="glass flex max-h-full w-full max-w-sm flex-col gap-1 overflow-y-auto p-5" role="dialog" aria-label="Settings">
+    <div ref={trapRef} className="glass flex max-h-full w-full max-w-sm flex-col gap-1 overflow-y-auto p-5" role="dialog" aria-label="Settings">
       <h2 className="mb-2 font-display text-xl font-extrabold">Settings</h2>
       <Toggle label="Mute all sound" checked={settings.muted} onChange={(v) => onChange({ muted: v })} />
       <Slider label="Effects volume" value={settings.sfxVolume} min={0} max={1} step={0.05}
