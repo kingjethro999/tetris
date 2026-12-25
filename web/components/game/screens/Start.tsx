@@ -1,21 +1,35 @@
+import SplitText from "@/components/reactbits/SplitText";
 import { ArcadeButton } from "./shared";
 
 interface StartProps {
   best: number;
   rankLabel: string | null;
   goals: string[];
+  calm?: boolean;
   onPlay: () => void;
   onHowTo: () => void;
   onSettings: () => void;
 }
 
-export function StartScreen({ best, rankLabel, goals, onPlay, onHowTo, onSettings }: StartProps) {
+export function StartScreen({ best, rankLabel, goals, calm = false, onPlay, onHowTo, onSettings }: StartProps) {
+  const titleClass = "font-display text-[clamp(2.75rem,11vw,5.5rem)] leading-none font-black tracking-tight";
   return (
     <div className="flex flex-col items-center gap-5 text-center">
       <div>
-        <h1 className="font-display text-[clamp(2.75rem,11vw,5.5rem)] leading-none font-black tracking-tight">
-          STACK<span className="text-neon">FALL</span>
-        </h1>
+        {calm ? (
+          <h1 className={titleClass}>
+            STACK<span className="text-neon">FALL</span>
+          </h1>
+        ) : (
+          <h1 className={`${titleClass} flex justify-center`}>
+            <SplitText tag="span" text="STACK" splitType="chars" className="text-ink"
+              from={{ y: 44, opacity: 0, rotate: 5 }} to={{ y: 0, opacity: 1, rotate: 0 }}
+              duration={0.65} ease="back.out(1.8)" threshold={0} rootMargin="-10% 0%" />
+            <SplitText tag="span" text="FALL" splitType="chars" className="text-neon" delay={180}
+              from={{ y: 44, opacity: 0, rotate: -5 }} to={{ y: 0, opacity: 1, rotate: 0 }}
+              duration={0.65} ease="back.out(1.8)" threshold={0} rootMargin="-10% 0%" />
+          </h1>
+        )}
         <p className="mt-2 text-base text-muted">Stack fast. Clear rows. Chase your best.</p>
       </div>
 

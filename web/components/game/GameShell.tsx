@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import ClickSpark from "@/components/reactbits/ClickSpark";
+
+const AuroraBackground = dynamic(() => import("./backgrounds/AuroraBackground").then((m) => m.AuroraBackground), { ssr: false });
+const SquaresBackground = dynamic(() => import("./backgrounds/SquaresBackground").then((m) => m.SquaresBackground), { ssr: false });
+const FaultyTerminalBackground = dynamic(() => import("./backgrounds/FaultyTerminalBackground").then((m) => m.FaultyTerminalBackground), { ssr: false });
 import { useControls } from "@/hooks/useControls";
 import { useGameLoop } from "@/hooks/useGameLoop";
 import { useProgress } from "@/hooks/useProgress";
@@ -44,6 +50,20 @@ export function GameShell() {
   const [result, setResult] = useState<Result | null>(null);
   const [danger, setDanger] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [reducedMotionQuery] = useState(() =>
+    typeof window === "undefined" ? null : window.matchMedia("(prefers-reduced-motion: reduce)"),
+  );
+  const prefersReduced = useSyncExternalStore(
+    useCallback(
+      (onChange: () => void) => {
+        reducedMotionQuery?.addEventListener("change", onChange);
+        return () => reducedMotionQuery?.removeEventListener("change", onChange);
+      },
+      [reducedMotionQuery],
+    ),
+    useCallback(() => reducedMotionQuery?.matches ?? false, [reducedMotionQuery]),
+    () => false,
+  );
   const greyOutRef = useRef(0);
 
   const screenRef = useRef(screen);
@@ -173,15 +193,26 @@ export function GameShell() {
   const best = progress.best;
   const snap = snapshot;
   const showBoard = screen !== "start";
+  const calmEffective = settings.calm || prefersReduced;
 
   return (
     <div
       className="stackfall-root relative h-dvh overflow-hidden bg-night text-ink"
       data-calm={settings.calm || undefined}
     >
-      {/* Background layer (React Bits wired in Step 4). */}
-      <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.16),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(53,224,255,0.10),transparent_55%)]" />
+      {/* One animated background at a time, under a contrast overlay. Calm mode mounts none. */}
+      {calmEffective ? (
+        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.16),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(53,224,255,0.10),transparent_55%)]" />
+      ) : screen === "start" ? (
+        <AuroraBackground />
+      ) : screen === "over" ? (
+        <FaultyTerminalBackground />
+      ) : (
+        <SquaresBackground />
+      )}
+      <div aria-hidden="true" className={`absolute inset-0 ${screen === "start" ? "bg-night/45" : "bg-night/65"}`} />
 
+      <ClickSpark sparkColor="#35E0FF" sparkCount={10} sparkRadius={18} duration={450} className="h-full">
       <main className="relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col px-3 py-3 sm:px-4">
         {/* Mobile top bar */}
         {showBoard ? (
@@ -218,7 +249,7 @@ export function GameShell() {
                 engineRef={engineRef}
                 pattern={settings.pattern}
                 ghost={settings.ghost}
-                calm={settings.calm}
+                calm={calmEffective}
                 greyOutRef={greyOutRef}
                 className="h-full w-full"
               />
@@ -272,6 +303,7 @@ export function GameShell() {
       {screen === "start" ? (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-night/55 p-4">
           <StartScreen
+            calm={calmEffective}
             best={best}
             rankLabel={null}
             goals={[]}
@@ -338,6 +370,8 @@ export function GameShell() {
           />
         </div>
       ) : null}
+
+      </ClickSpark>
 
       <div className="sr-only" role="status" aria-live="polite">
         {announce}

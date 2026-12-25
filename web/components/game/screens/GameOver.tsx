@@ -1,3 +1,5 @@
+import CountUp from "@/components/reactbits/CountUp";
+import ShinyText from "@/components/reactbits/ShinyText";
 import type { FinalStats } from "@/lib/game/types";
 import { formatTime } from "../StatsPanel";
 import { ArcadeButton } from "./shared";
@@ -26,10 +28,17 @@ export function GameOverScreen({ stats, xpGained, newBest, best, unlocks, onRetr
     <div className="glass flex w-full max-w-sm flex-col gap-4 p-6" role="dialog" aria-label="Game over results">
       <div className="text-center">
         <h2 className="font-display text-3xl font-black tracking-tight">STACKED OUT</h2>
-        {newBest ? <p className="mt-1 font-display text-sm font-bold text-amber-neon">New high score!</p> : null}
-        <div className="mt-2 font-display text-5xl font-black text-neon tabular-nums">
-          {stats.score.toLocaleString()}
-        </div>
+        {newBest ? (
+          <ShinyText text="New high score!" color="#FFC247" shineColor="#FFF3D6" speed={1.6}
+            className="mt-1 font-display text-sm font-bold" />
+        ) : null}
+        <CountUp
+          to={stats.score}
+          duration={1.1}
+          separator=","
+          trigger="load"
+          className="mt-2 block font-display text-5xl font-black text-neon tabular-nums"
+        />
         <div className="mt-1 text-xs text-muted tabular-nums">Best {Math.max(best, stats.score).toLocaleString()}</div>
       </div>
       <div className="flex flex-col gap-1.5 text-sm">

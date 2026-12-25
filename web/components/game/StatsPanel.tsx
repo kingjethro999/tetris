@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import CountUp from "@/components/reactbits/CountUp";
+import SpotlightCard from "@/components/reactbits/SpotlightCard";
 
 interface StatsPanelProps {
   score: number;
@@ -27,18 +29,22 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 
 export function StatsPanel({ score, best, level, lines, combo, timeMs }: StatsPanelProps) {
   return (
-    <div className="glass flex w-full flex-col gap-1.5 px-4 py-3" aria-label="Game statistics">
-      <div className="mb-1">
+    <SpotlightCard spotlightColor="rgba(53,224,255,0.16)" className="glass flex w-full flex-col gap-1.5 px-4 py-3">
+      <div className="mb-1" aria-label="Game statistics">
         <div className="text-[11px] font-semibold tracking-[0.18em] text-muted uppercase">Score</div>
-        <div className="font-display text-[28px] leading-none font-extrabold tabular-nums text-neon">
-          {score.toLocaleString()}
-        </div>
+        <CountUp
+          to={score}
+          duration={0.45}
+          separator=","
+          trigger="load"
+          className="font-display text-[28px] leading-none font-extrabold tabular-nums text-neon"
+        />
         <div className="mt-1 text-xs text-muted tabular-nums">Best {best.toLocaleString()}</div>
       </div>
       <Stat label="Level">{level}</Stat>
       <Stat label="Rows">{lines}</Stat>
       <Stat label="Combo">{combo >= 0 ? `x${combo + 1}` : "—"}</Stat>
       <Stat label="Time">{formatTime(timeMs)}</Stat>
-    </div>
+    </SpotlightCard>
   );
 }
