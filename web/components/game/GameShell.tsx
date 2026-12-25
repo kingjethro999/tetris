@@ -18,7 +18,10 @@ import { useProgress } from "@/hooks/useProgress";
 import { useSettings } from "@/hooks/useSettings";
 import { COLS, HIDDEN_ROWS, VISIBLE_ROWS } from "@/lib/game/constants";
 import { Engine } from "@/lib/game/engine";
+import { achievementName, earnedAchievements } from "@/lib/progress/achievements";
+import { rankForXp, xpProgress } from "@/lib/progress/progression";
 import { defaultProgress, saveProgress } from "@/lib/progress/storage";
+import { Toasts, type Toast } from "./Toasts";
 import type { FinalStats } from "@/lib/game/types";
 import { Board } from "./Board";
 import { HoldPanel } from "./HoldPanel";
@@ -46,7 +49,7 @@ export function GameShell() {
   const engineRef = useRef(engine);
 
   const { settings, update: updateSettings } = useSettings();
-  const { data: progress, recordGame } = useProgress();
+  const { data: progress, recordGame, unlockAchievement, recordGoalEvent, goalLabels } = useProgress();
 
   const [screen, setScreen] = useState<Screen>("start");
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -56,6 +59,9 @@ export function GameShell() {
   const [danger, setDanger] = useState(false);
   const [announce, setAnnounce] = useState("");
   const [popup, setPopup] = useState<{ id: number; text: string; color: string } | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const quadsThisGameRef = useRef(0);
+  const unlockedThisGameRef = useRef<string[]>([]);
   const rootRef = useRef<HTMLDivElement>(null);
   const boardWrapRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
@@ -147,6 +153,13 @@ export function GameShell() {
   useEffect(() => {
     calmRef.current = settings.calm || prefersReduced;
   }, [settings.calm, prefersReduced]);
+
+  const pushToast = useCallback((title: string, description?: string) => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev.slice(-2), { id, title, description }]);
+    window.setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4200);
+    setAnnounce(description ? `${title}: ${description}` : title);
+  }, []);
 
   const showPopup = useCallback((text: string, color: string, durationMs = 1100) => {
     if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
@@ -271,19 +284,58 @@ export function GameShell() {
         fxHardDrop(event.columns);
       } else if (event.type === "lineClear") {
         fxLineClear(event.rows, event.count, event.combo);
+        if (event.count === 4) quadsThisGameRef.current += 1;
+        const snapNow = engine.snapshot();
+        for (const id of earnedAchievements({
+          clearedNow: event.count,
+          comboMultiplier: event.combo + 1,
+          linesThisGame: snapNow.lines,
+          level: snapNow.level,
+        })) {
+          if (unlockAchievement(id)) {
+            unlockedThisGameRef.current.push(achievementName(id));
+            pushToast("Achievement unlocked", achievementName(id));
+          }
+        }
+        for (const label of recordGoalEvent("bestComboToday", event.combo + 1, "max")) {
+          pushToast("Daily goal complete", label);
+        }
+        if (event.count === 4) {
+          for (const label of recordGoalEvent("quadsToday", 1, "add")) {
+            pushToast("Daily goal complete", label);
+          }
+        }
       } else if (event.type === "levelUp") {
+        if (unlockAchievement("double-digit")) {
+          unlockedThisGameRef.current.push(achievementName("double-digit"));
+          pushToast("Achievement unlocked", achievementName("double-digit"));
+        }
+        for (const label of recordGoalEvent("bestLevelToday", event.level, "max")) {
+          pushToast("Daily goal complete", label);
+        }
         setAnnounce(`Level ${event.level}.`);
         fxLevelUp(event.level);
       } else if (event.type === "gameOver") {
         const summary = recordGame(event.stats.score);
-        setResult({ stats: event.stats, ...summary, unlocks: [] });
+        const completed: string[] = [
+          ...recordGoalEvent("gamesToday", 1, "add"),
+          ...recordGoalEvent("rowsToday", event.stats.lines, "add"),
+          ...recordGoalEvent("bestScoreToday", event.stats.score, "max"),
+          ...recordGoalEvent("bestLevelToday", event.stats.level, "max"),
+          ...recordGoalEvent("bestComboToday", event.stats.bestCombo + 1, "max"),
+          ...(quadsThisGameRef.current > 0
+            ? recordGoalEvent("quadsToday", quadsThisGameRef.current, "add")
+            : []),
+        ];
+        for (const label of completed) pushToast("Daily goal complete", label);
+        setResult({ stats: event.stats, ...summary, unlocks: [...unlockedThisGameRef.current] });
         setAnnounce(`Game over. Score ${event.stats.score.toLocaleString()}. Level ${event.stats.level}.`);
         controlsRef.current.clearHeld();
         fxGameOver();
         setScreen("over");
       }
     });
-  }, [engine, recordGame, contextSafe, burst, showPopup]);
+  }, [engine, recordGame, contextSafe, burst, showPopup, unlockAchievement, recordGoalEvent, pushToast]);
 
   // Countdown 3-2-1-GO, torn down cleanly on restart/unmount.
   useEffect(() => {
@@ -316,6 +368,8 @@ export function GameShell() {
       if (boardWrapRef.current) gsap.killTweensOf(boardWrapRef.current);
       if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
       setPopup(null);
+      quadsThisGameRef.current = 0;
+      unlockedThisGameRef.current = [];
       greyOutRef.current = 0;
       setResult(null);
       setOverlay(null);
@@ -383,9 +437,22 @@ export function GameShell() {
           {showBoard ? (
             <div data-panel className="hidden w-44 flex-col gap-3 lg:flex xl:w-52">
               <HoldPanel hold={snap?.hold ?? null} canHold={snap?.canHold ?? true} pattern={settings.pattern} onHold={controls.hold} />
-              {progress.best > 0 ? (
+              {progress.best > 0 || progress.xp > 0 ? (
                 <div className="glass px-4 py-3 text-sm text-muted">
-                  Best <span className="font-display font-bold text-ink tabular-nums">{progress.best.toLocaleString()}</span>
+                  <div className="flex items-baseline justify-between">
+                    <span>Best</span>
+                    <span className="font-display font-bold text-ink tabular-nums">{progress.best.toLocaleString()}</span>
+                  </div>
+                  <div className="mt-2 flex items-baseline justify-between">
+                    <span>Rank</span>
+                    <span className="font-display font-bold text-amber-neon">{rankForXp(progress.xp).name}</span>
+                  </div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/[0.08]" role="progressbar" aria-valuenow={Math.round(xpProgress(progress.xp).fraction * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Experience progress">
+                    <div className="h-full rounded-full bg-gradient-to-r from-neon to-violet-neon" style={{ width: `${Math.round(xpProgress(progress.xp).fraction * 100)}%` }} />
+                  </div>
+                  <div className="mt-1 text-right text-[11px] tabular-nums">
+                    Lv {xpProgress(progress.xp).level} · {xpProgress(progress.xp).intoLevel}/{xpProgress(progress.xp).needed} XP
+                  </div>
                 </div>
               ) : null}
             </div>
@@ -487,8 +554,8 @@ export function GameShell() {
           <StartScreen
             calm={calmEffective}
             best={best}
-            rankLabel={null}
-            goals={[]}
+            rankLabel={progress.xp > 0 ? rankForXp(progress.xp).name : null}
+            goals={goalLabels}
             onPlay={() => startPlay(true)}
             onHowTo={() => setOverlay("howto")}
             onSettings={() => {
@@ -554,6 +621,8 @@ export function GameShell() {
       ) : null}
 
       </ClickSpark>
+
+      <Toasts toasts={toasts} />
 
       <div className="sr-only" role="status" aria-live="polite">
         {announce}

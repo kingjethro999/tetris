@@ -15,7 +15,11 @@ export interface ProgressData {
   xp: number;
   achievements: string[];
   settings: Settings;
+  /** Daily-goal state; optional so older v1 saves still validate. */
+  goals?: StoredGoals;
 }
+
+import type { StoredGoals } from "./goals";
 
 export const STORAGE_KEY = "stackfall:v1";
 
@@ -49,7 +53,19 @@ export function validateProgress(raw: unknown): ProgressData {
   const base = defaultProgress();
   if (!isRecord(raw) || raw.version !== 1) return base;
   const savedSettings = isRecord(raw.settings) ? raw.settings : {};
+  const savedGoals = isRecord(raw.goals) ? raw.goals : null;
+  const goals: StoredGoals | undefined =
+    savedGoals && typeof savedGoals.date === "string" && Array.isArray(savedGoals.ids)
+      ? {
+          date: savedGoals.date,
+          ids: savedGoals.ids.filter((g): g is string => typeof g === "string"),
+          progress: isRecord(savedGoals.progress)
+            ? (savedGoals.progress as StoredGoals["progress"])
+            : {},
+        }
+      : undefined;
   return {
+    ...(goals ? { goals } : {}),
     version: 1,
     best: typeof raw.best === "number" && raw.best > 0 ? Math.floor(raw.best) : 0,
     xp: typeof raw.xp === "number" && raw.xp > 0 ? Math.floor(raw.xp) : 0,
