@@ -4,6 +4,30 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/kingjethro999/tetris?style=social)](https://github.com/kingjethro999/tetris/stargazers)
 
+This repository holds two falling-block games sharing one version line:
+
+- **Stackfall** (`web/`) — a neon-arcade web game (Next.js, React,
+  TypeScript, Tailwind, GSAP, React Bits) with synthesized sound, XP
+  ranks, achievements and daily goals. Landing page at `/`, game at
+  `/play`. See [web/README.md](web/README.md).
+- **Tetris** (below) — the dependency-free Python terminal original.
+
+## Stackfall (web)
+
+```sh
+cd web
+zyrk install          # or: npm ci
+zyrk exec next dev    # or: npm run dev — then open http://localhost:3000/play
+```
+
+Keyboard (arrows, Up/X rotate, Z back, Space hard drop, C hold, P pause)
+and large touch buttons on phones. Progress (best score, XP, ranks,
+achievements, daily goals, settings) persists locally in one versioned
+`stackfall:v1` object. Full controls, commands and layout notes live in
+[web/README.md](web/README.md).
+
+## Tetris (terminal)
+
 **Tetris for the terminal.** A fast, dependency-free implementation in pure
 Python (standard library curses only). Seven-bag pieces, a ghost landing
 marker, hold and a five-deep next queue, guideline scoring with combos and
