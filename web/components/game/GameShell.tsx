@@ -1,8 +1,13 @@
 "use client";
 
+import { useGSAP } from "@gsap/react";
+import { gsap } from "gsap";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ClickSpark from "@/components/reactbits/ClickSpark";
+import { useSound } from "@/hooks/useSound";
+
+gsap.registerPlugin(useGSAP);
 
 const AuroraBackground = dynamic(() => import("./backgrounds/AuroraBackground").then((m) => m.AuroraBackground), { ssr: false });
 const SquaresBackground = dynamic(() => import("./backgrounds/SquaresBackground").then((m) => m.SquaresBackground), { ssr: false });
@@ -50,6 +55,24 @@ export function GameShell() {
   const [result, setResult] = useState<Result | null>(null);
   const [danger, setDanger] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [popup, setPopup] = useState<{ id: number; text: string; color: string } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const boardWrapRef = useRef<HTMLDivElement>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const sweepRef = useRef<HTMLDivElement>(null);
+  const dangerRefEl = useRef<HTMLDivElement>(null);
+  const countdownRef = useRef<HTMLSpanElement>(null);
+  const particleLayerRef = useRef<HTMLDivElement>(null);
+  const particlePoolRef = useRef<Array<HTMLSpanElement | null>>([]);
+  const particleCursorRef = useRef(0);
+  const popupTimerRef = useRef<number | null>(null);
+  const introDoneRef = useRef(false);
+  const sound = useSound(settings);
+  const soundRef = useRef(sound);
+  const calmRef = useRef(false);
+  useEffect(() => {
+    soundRef.current = sound;
+  });
   const [reducedMotionQuery] = useState(() =>
     typeof window === "undefined" ? null : window.matchMedia("(prefers-reduced-motion: reduce)"),
   );
@@ -64,6 +87,7 @@ export function GameShell() {
     useCallback(() => reducedMotionQuery?.matches ?? false, [reducedMotionQuery]),
     () => false,
   );
+  const calmEffective = settings.calm || prefersReduced;
   const greyOutRef = useRef(0);
 
   const screenRef = useRef(screen);
@@ -120,21 +144,146 @@ export function GameShell() {
     },
   });
 
-  // Engine events: results, announcements, input cleanup. Audio/GSAP/progression listeners
-  // attach here in later steps without ever mutating engine state.
   useEffect(() => {
+    calmRef.current = settings.calm || prefersReduced;
+  }, [settings.calm, prefersReduced]);
+
+  const showPopup = useCallback((text: string, color: string, durationMs = 1100) => {
+    if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+    setPopup({ id: Date.now(), text, color });
+    popupTimerRef.current = window.setTimeout(() => setPopup(null), durationMs);
+  }, []);
+
+  const burst = useCallback((fracX: number, fracY: number, color: string, count: number) => {
+    const layer = particleLayerRef.current;
+    if (!layer || calmRef.current) return;
+    for (let i = 0; i < count; i++) {
+      const idx = particleCursorRef.current % particlePoolRef.current.length;
+      particleCursorRef.current += 1;
+      const el = particlePoolRef.current[idx];
+      if (!el) continue;
+      el.style.backgroundColor = color;
+      el.style.left = `${fracX * 100}%`;
+      el.style.top = `${fracY * 100}%`;
+      gsap.fromTo(
+        el,
+        { x: 0, y: 0, opacity: 1, scale: 1 },
+        {
+          x: gsap.utils.random(-56, 56),
+          y: gsap.utils.random(-46, 30),
+          opacity: 0,
+          scale: 0.35,
+          duration: gsap.utils.random(0.35, 0.6),
+          ease: "power2.out",
+          overwrite: "auto",
+        },
+      );
+    }
+  }, []);
+
+  const { contextSafe } = useGSAP({ scope: rootRef });
+
+  // Intro panels, countdown pops and the game-over card spring, GSAP-managed
+  // so tweens are killed/reverted on screen changes and unmount.
+  useGSAP(
+    () => {
+      if (screen === "playing" && !introDoneRef.current) {
+        introDoneRef.current = true;
+        if (!calmRef.current) {
+          gsap.fromTo(
+            "[data-panel]",
+            { opacity: 0, y: 26 },
+            { opacity: 1, y: 0, duration: 0.5, ease: "back.out(1.4)", stagger: 0.08, clearProps: "transform" },
+          );
+        }
+      }
+      if (screen === "countdown" && countdownRef.current && !calmRef.current) {
+        gsap.fromTo(countdownRef.current, { scale: 1.6, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(2)" });
+      }
+      if (screen === "over" && !calmRef.current) {
+        gsap.fromTo("[data-gameover-card]", { scale: 0.72, opacity: 0, y: 24 }, { scale: 1, opacity: 1, y: 0, duration: 0.55, ease: "back.out(1.3)" });
+      }
+    },
+    { scope: rootRef, dependencies: [screen, countdown] },
+  );
+
+  // Danger edge pulse while the stack is high (killed when it drops or calm mode turns on).
+  useEffect(() => {
+    const el = dangerRefEl.current;
+    if (!el || !danger || calmEffective) return;
+    const tween = gsap.fromTo(el, { opacity: 0.25 }, { opacity: 0.75, duration: 0.8, ease: "sine.inOut", repeat: -1, yoyo: true });
+    return () => {
+      tween.kill();
+      gsap.set(el, { opacity: 0 });
+    };
+  }, [danger, calmEffective]);
+
+  // Engine events: results, announcements, sound and effects. Listeners never change engine state.
+  // Effect functions are defined inside this effect so their ref access is legitimate.
+  useEffect(() => {
+    const fxHardDrop = contextSafe((columns: number[]) => {
+      if (calmRef.current || !boardWrapRef.current) return;
+      gsap.fromTo(
+        boardWrapRef.current,
+        { y: 0 },
+        { keyframes: [{ y: 3, duration: 0.04, ease: "power3.out" }, { y: 0, duration: 0.08, ease: "power3.out" }] },
+      );
+      for (const col of columns) burst((col + 0.5) / COLS, 0.97, "rgba(244,247,255,0.9)", 2);
+    });
+    const fxLineClear = contextSafe((rowsAbs: number[], count: number, combo: number) => {
+      if (flashRef.current && !calmRef.current) {
+        gsap.fromTo(flashRef.current, { opacity: 0.85 }, { opacity: 0, duration: 0.35, ease: "expo.out", overwrite: "auto" });
+      }
+      for (const row of rowsAbs) {
+        const fracY = (row - HIDDEN_ROWS + 0.5) / VISIBLE_ROWS;
+        for (let i = 0; i < count; i++) burst(gsap.utils.random(0.08, 0.92), fracY, count === 4 ? "#FFC247" : "#F4F7FF", 2);
+      }
+      if (count === 4) {
+        showPopup("QUAD!", "#FFC247", 1400);
+        if (!calmRef.current && boardWrapRef.current) {
+          gsap.fromTo(boardWrapRef.current, { scale: 1.025 }, { scale: 1, duration: 0.8, ease: "back.out(2)", overwrite: "auto" });
+        }
+      } else if (combo >= 1) {
+        const hue = Math.min(320, 190 + combo * 24);
+        showPopup(`x${combo + 1}`, `hsl(${hue} 95% 68%)`);
+      }
+    });
+    const fxLevelUp = contextSafe((level: number) => {
+      showPopup(`LEVEL ${level}`, "#35E0FF", 1200);
+      if (!calmRef.current && sweepRef.current) {
+        gsap.fromTo(
+          sweepRef.current,
+          { xPercent: -130, opacity: 0.9 },
+          { xPercent: 130, opacity: 0, duration: 0.9, ease: "power2.inOut", overwrite: "auto" },
+        );
+      }
+    });
+    const fxGameOver = contextSafe(() => {
+      const proxy = { v: greyOutRef.current };
+      gsap.to(proxy, {
+        v: 1, duration: calmRef.current ? 0.01 : 1, ease: "power2.out",
+        onUpdate: () => { greyOutRef.current = proxy.v; },
+      });
+    });
     return engine.subscribe((event) => {
-      if (event.type === "gameOver") {
+      soundRef.current.playEvent(event);
+      if (event.type === "hardDrop") {
+        fxHardDrop(event.columns);
+      } else if (event.type === "lineClear") {
+        fxLineClear(event.rows, event.count, event.combo);
+      } else if (event.type === "levelUp") {
+        setAnnounce(`Level ${event.level}.`);
+        fxLevelUp(event.level);
+      } else if (event.type === "gameOver") {
         const summary = recordGame(event.stats.score);
         setResult({ stats: event.stats, ...summary, unlocks: [] });
         setAnnounce(`Game over. Score ${event.stats.score.toLocaleString()}. Level ${event.stats.level}.`);
         controlsRef.current.clearHeld();
+        fxGameOver();
         setScreen("over");
-      } else if (event.type === "levelUp") {
-        setAnnounce(`Level ${event.level}.`);
       }
     });
-  }, [engine, recordGame]);
+  }, [engine, recordGame, contextSafe, burst, showPopup]);
 
   // Countdown 3-2-1-GO, torn down cleanly on restart/unmount.
   useEffect(() => {
@@ -164,6 +313,9 @@ export function GameShell() {
   const startPlay = useCallback(
     (withCountdown: boolean) => {
       controlsRef.current.clearHeld();
+      if (boardWrapRef.current) gsap.killTweensOf(boardWrapRef.current);
+      if (popupTimerRef.current) window.clearTimeout(popupTimerRef.current);
+      setPopup(null);
       greyOutRef.current = 0;
       setResult(null);
       setOverlay(null);
@@ -193,10 +345,10 @@ export function GameShell() {
   const best = progress.best;
   const snap = snapshot;
   const showBoard = screen !== "start";
-  const calmEffective = settings.calm || prefersReduced;
 
   return (
     <div
+      ref={rootRef}
       className="stackfall-root relative h-dvh overflow-hidden bg-night text-ink"
       data-calm={settings.calm || undefined}
     >
@@ -216,7 +368,7 @@ export function GameShell() {
       <main className="relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col px-3 py-3 sm:px-4">
         {/* Mobile top bar */}
         {showBoard ? (
-          <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-stretch gap-2 lg:hidden">
+          <div data-panel className="mb-2 grid grid-cols-[1fr_auto_1fr] items-stretch gap-2 lg:hidden">
             <HoldPanel hold={snap?.hold ?? null} canHold={snap?.canHold ?? true} pattern={settings.pattern} onHold={controls.hold} />
             <div className="glass flex min-w-28 flex-col items-center justify-center px-3 py-1.5">
               <span className="font-display text-lg leading-tight font-extrabold tabular-nums">{(snap?.score ?? 0).toLocaleString()}</span>
@@ -229,7 +381,7 @@ export function GameShell() {
         <div className="flex min-h-0 flex-1 gap-4">
           {/* Desktop left column */}
           {showBoard ? (
-            <div className="hidden w-44 flex-col gap-3 lg:flex xl:w-52">
+            <div data-panel className="hidden w-44 flex-col gap-3 lg:flex xl:w-52">
               <HoldPanel hold={snap?.hold ?? null} canHold={snap?.canHold ?? true} pattern={settings.pattern} onHold={controls.hold} />
               {progress.best > 0 ? (
                 <div className="glass px-4 py-3 text-sm text-muted">
@@ -242,9 +394,30 @@ export function GameShell() {
           {/* Board */}
           <div className="relative flex min-h-0 min-w-0 flex-1 items-stretch justify-center">
             <div
+              ref={boardWrapRef}
+              data-panel
               className={`glass relative w-full max-w-[520px] p-2 ${danger && screen === "playing" ? "border-danger/60 shadow-[0_0_0_1px_rgba(255,68,88,0.35),0_0_28px_rgba(255,68,88,0.25)]" : ""}`}
               style={{ aspectRatio: `${COLS} / ${VISIBLE_ROWS}` }}
             >
+              <div ref={dangerRefEl} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 rounded-[16px] opacity-0 shadow-[inset_0_0_24px_rgba(255,68,88,0.55)]" />
+              <div ref={flashRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 rounded-[16px] bg-white opacity-0" />
+              <div ref={sweepRef} aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-1/3 -translate-x-[130%] bg-gradient-to-r from-transparent via-cyan-200/35 to-transparent opacity-0" />
+              <div ref={particleLayerRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+                {Array.from({ length: 28 }, (_, i) => (
+                  <span
+                    key={i}
+                    ref={(el) => { particlePoolRef.current[i] = el; }}
+                    className="absolute block h-2 w-2 rounded-full opacity-0"
+                  />
+                ))}
+              </div>
+              {popup ? (
+                <div key={popup.id} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[38%] z-30 text-center">
+                  <span className="font-display text-5xl font-black drop-shadow-[0_2px_18px_rgba(0,0,0,0.65)]" style={{ color: popup.color }}>
+                    {popup.text}
+                  </span>
+                </div>
+              ) : null}
               <Board
                 engineRef={engineRef}
                 pattern={settings.pattern}
@@ -253,6 +426,15 @@ export function GameShell() {
                 greyOutRef={greyOutRef}
                 className="h-full w-full"
               />
+              <button
+                type="button"
+                onClick={() => updateSettings({ muted: !settings.muted })}
+                aria-label={settings.muted ? "Unmute sound" : "Mute sound"}
+                aria-pressed={settings.muted}
+                className="glass absolute top-3 left-3 z-20 flex h-12 w-12 items-center justify-center text-lg transition hover:-translate-y-0.5 active:scale-[0.96]"
+              >
+                <span aria-hidden="true" className={settings.muted ? "opacity-40 line-through" : undefined}>♪</span>
+              </button>
               {screen === "playing" ? (
                 <button
                   type="button"
@@ -268,7 +450,7 @@ export function GameShell() {
 
           {/* Desktop right column */}
           {showBoard ? (
-            <div className="hidden w-44 flex-col gap-3 lg:flex xl:w-52">
+            <div data-panel className="hidden w-44 flex-col gap-3 lg:flex xl:w-52">
               <NextQueue next={snap?.next ?? []} pattern={settings.pattern} />
               <StatsPanel
                 score={snap?.score ?? 0}
@@ -319,7 +501,7 @@ export function GameShell() {
 
       {screen === "countdown" ? (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-night/45" aria-live="polite">
-          <span key={countdown} className="font-display text-8xl font-black text-neon drop-shadow-[0_0_24px_rgba(53,224,255,0.6)]">
+          <span key={countdown} ref={countdownRef} className="font-display text-8xl font-black text-neon drop-shadow-[0_0_24px_rgba(53,224,255,0.6)]">
             {countdown === 0 ? "GO!" : countdown}
           </span>
         </div>

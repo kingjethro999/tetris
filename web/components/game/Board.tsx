@@ -13,6 +13,9 @@ export interface BoardViewOptions {
   calm: boolean;
   /** 0..1 animated by GSAP on game over; rows grey from the bottom up. */
   greyOut: number;
+  /** White lock-flash cells fading over ~80ms after a piece locks. */
+  flashCells?: Array<{ x: number; y: number }>;
+  flashAlpha?: number;
 }
 
 function shade(hex: string, factor: number): string {
@@ -140,6 +143,15 @@ export function drawScene(
     }
   }
 
+  if (view.flashCells && view.flashAlpha && view.flashAlpha > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = view.flashAlpha;
+    for (const c of view.flashCells) {
+      if (c.y >= HIDDEN_ROWS) drawCell(ctx, c.x, c.y - HIDDEN_ROWS, size, "T", "flash", false);
+    }
+    ctx.restore();
+  }
+
   if (engine.active && engine.status !== "over") {
     const ghostY = engine.ghostY();
     if (view.ghost && ghostY !== engine.active.y) {
@@ -169,9 +181,20 @@ interface BoardProps {
 export function Board({ engineRef, pattern, ghost, calm, greyOutRef, className }: BoardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const viewRef = useRef({ pattern, ghost, calm });
+  const flashRef = useRef<{ cells: Array<{ x: number; y: number }>; at: number } | null>(null);
   useEffect(() => {
     viewRef.current = { pattern, ghost, calm };
   });
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    return engine.subscribe((event) => {
+      if (event.type === "lock") {
+        flashRef.current = { cells: event.cells, at: performance.now() };
+      }
+    });
+  }, [engineRef]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -198,9 +221,13 @@ export function Board({ engineRef, pattern, ghost, calm, greyOutRef, className }
     const frame = (now: number) => {
       const engine = engineRef.current;
       if (engine && width > 0) {
+        const flash = flashRef.current;
+        const flashAlpha = flash ? Math.max(0, 1 - (now - flash.at) / 90) : 0;
         drawScene(ctx, width, height, engine, {
           ...viewRef.current,
           greyOut: greyOutRef?.current ?? 0,
+          flashCells: flashAlpha > 0 ? flash!.cells : undefined,
+          flashAlpha,
         }, now);
       }
       raf = requestAnimationFrame(frame);
